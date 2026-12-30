@@ -11,6 +11,10 @@ pipeline {
         IMAGE_PREFIX = 'clinique-microservices'
         IMAGE_TAG = "${BUILD_NUMBER}"
         TRIVY_IMAGE = 'aquasec/trivy:0.76.2'
+
+        AWS_ACCOUNT_ID = '058984880999'
+        AWS_REGION = 'us-east-1'
+        AWS_CLI_IMAGE = 'amazon/aws-cli:latest'
     }
 
     stages {
@@ -82,15 +86,121 @@ pipeline {
                 '''
             }
         }
+
+        stage('Verify AWS Identity') {
+            steps {
+                echo 'Verifying AWS Academy credentials...'
+
+                withCredentials([
+                    string(
+                        credentialsId: 'aws-access-key-id',
+                        variable: 'AWS_ACCESS_KEY_ID'
+                    ),
+                    string(
+                        credentialsId: 'aws-secret-access-key',
+                        variable: 'AWS_SECRET_ACCESS_KEY'
+                    ),
+                    string(
+                        credentialsId: 'aws-session-token',
+                        variable: 'AWS_SESSION_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set -eu
+
+                        docker run --rm \
+                            -e AWS_ACCESS_KEY_ID \
+                            -e AWS_SECRET_ACCESS_KEY \
+                            -e AWS_SESSION_TOKEN \
+                            -e AWS_DEFAULT_REGION=${AWS_REGION} \
+                            ${AWS_CLI_IMAGE} \
+                            sts get-caller-identity
+                    '''
+                }
+            }
+        }
+
+        stage('Push Docker Images to Amazon ECR') {
+            steps {
+                echo 'Authenticating and pushing Docker images to Amazon ECR...'
+
+                withCredentials([
+                    string(
+                        credentialsId: 'aws-access-key-id',
+                        variable: 'AWS_ACCESS_KEY_ID'
+                    ),
+                    string(
+                        credentialsId: 'aws-secret-access-key',
+                        variable: 'AWS_SECRET_ACCESS_KEY'
+                    ),
+                    string(
+                        credentialsId: 'aws-session-token',
+                        variable: 'AWS_SESSION_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set -eu
+
+                        ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+
+                        echo "Authenticating with Amazon ECR..."
+
+                        PASSWORD="$(docker run --rm \
+                            -e AWS_ACCESS_KEY_ID \
+                            -e AWS_SECRET_ACCESS_KEY \
+                            -e AWS_SESSION_TOKEN \
+                            -e AWS_DEFAULT_REGION=${AWS_REGION} \
+                            ${AWS_CLI_IMAGE} \
+                            ecr get-login-password \
+                            --region ${AWS_REGION})"
+
+                        printf '%s' "${PASSWORD}" | docker login \
+                            --username AWS \
+                            --password-stdin \
+                            "${ECR_REGISTRY}"
+
+                        unset PASSWORD
+
+                        for service in \
+                            api-gateway \
+                            ms-patients \
+                            ms-rendezvous \
+                            ms-notifications
+                        do
+                            LOCAL_IMAGE="${IMAGE_PREFIX}-${service}"
+                            ECR_IMAGE="${ECR_REGISTRY}/${LOCAL_IMAGE}"
+
+                            echo "Preparing ${LOCAL_IMAGE}..."
+
+                            docker tag \
+                                "${LOCAL_IMAGE}:${IMAGE_TAG}" \
+                                "${ECR_IMAGE}:${IMAGE_TAG}"
+
+                            docker tag \
+                                "${LOCAL_IMAGE}:latest" \
+                                "${ECR_IMAGE}:latest"
+
+                            echo "Pushing ${ECR_IMAGE}:${IMAGE_TAG}..."
+                            docker push "${ECR_IMAGE}:${IMAGE_TAG}"
+
+                            echo "Pushing ${ECR_IMAGE}:latest..."
+                            docker push "${ECR_IMAGE}:latest"
+                        done
+
+                        echo 'All four microservices have been pushed to Amazon ECR.'
+                    '''
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Docker build and Trivy security scan completed successfully.'
+            echo 'Docker build, Trivy security scan and Amazon ECR push completed successfully.'
         }
 
         failure {
-            echo 'Pipeline failed. Check the build or security scan logs.'
+            echo 'Pipeline failed. Check the build, security scan or AWS logs.'
         }
 
         always {
