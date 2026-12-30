@@ -1,3 +1,4 @@
+
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
@@ -8,20 +9,26 @@ const { createHandler } = require('graphql-http/lib/use/express');
 const resolvers = require('./resolvers');
 
 const app = express();
-const PORT = 3000;
-
+const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 app.use(cors());
-
 
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
   message: 'Trop de requêtes, réessayez après 15 minutes.'
 });
+
 app.use(limiter);
 
+// Health Check
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    status: 'UP',
+    service: 'api-gateway'
+  });
+});
 
 const schema = buildSchema(
   fs.readFileSync(path.join(__dirname, 'schema.gql'), 'utf8')
@@ -32,7 +39,7 @@ app.all('/graphql', createHandler({
   rootValue: resolvers
 }));
 
-
+// Patients
 app.get('/patients', async (req, res) => {
   try {
     const result = await resolvers.patients();
@@ -62,7 +69,10 @@ app.post('/patients', async (req, res) => {
 
 app.put('/patients/:id', async (req, res) => {
   try {
-    const result = await resolvers.modifierPatient({ id: req.params.id, ...req.body });
+    const result = await resolvers.modifierPatient({
+      id: req.params.id,
+      ...req.body
+    });
     res.json(result);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -78,7 +88,7 @@ app.delete('/patients/:id', async (req, res) => {
   }
 });
 
-
+// Rendez-vous
 app.get('/rendezvous', async (req, res) => {
   try {
     const result = await resolvers.rendezvous();
@@ -108,7 +118,10 @@ app.post('/rendezvous', async (req, res) => {
 
 app.put('/rendezvous/:id', async (req, res) => {
   try {
-    const result = await resolvers.modifierRendezvous({ id: req.params.id, ...req.body });
+    const result = await resolvers.modifierRendezvous({
+      id: req.params.id,
+      ...req.body
+    });
     res.json(result);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -124,7 +137,7 @@ app.delete('/rendezvous/:id', async (req, res) => {
   }
 });
 
-
+// Notifications
 app.get('/notifications', async (req, res) => {
   try {
     const result = await resolvers.notifications();
@@ -136,14 +149,16 @@ app.get('/notifications', async (req, res) => {
 
 app.get('/notifications/:patientId', async (req, res) => {
   try {
-    const result = await resolvers.notificationsPatient({ patientId: req.params.patientId });
+    const result = await resolvers.notificationsPatient({
+      patientId: req.params.patientId
+    });
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-
+// Accueil
 app.get('/', (req, res) => {
   res.json({
     message: 'API Gateway - Clinique Microservices ',
@@ -160,6 +175,6 @@ app.get('/', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`API Gateway démarrée sur http://localhost:${PORT} `);
-  console.log(`GraphQL disponible sur http://localhost:${PORT}/graphql `);
+  console.log(`API Gateway démarrée sur http://localhost:${PORT}`);
+  console.log(`GraphQL disponible sur http://localhost:${PORT}/graphql`);
 });

@@ -1,3 +1,4 @@
+
 services:
   zookeeper:
     image: confluentinc/cp-zookeeper:7.4.0
@@ -24,10 +25,22 @@ services:
     container_name: ms-patients
     ports:
       - "50051:50051"
+    environment:
+      HEALTH_PORT: 8080
     volumes:
       - ./ms-patients/patients.db:/app/patients.db
     depends_on:
       - kafka
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:8080/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   ms-rendezvous:
     build: ./ms-rendezvous
@@ -35,11 +48,22 @@ services:
     ports:
       - "50052:50052"
     environment:
-      - KAFKA_BROKER=kafka:9092
+      KAFKA_BROKER: kafka:9092
+      HEALTH_PORT: 8080
     volumes:
       - ./ms-rendezvous/rendezvous.db:/app/rendezvous.db
     depends_on:
       - kafka
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:8080/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   ms-notifications:
     build: ./ms-notifications
@@ -47,11 +71,22 @@ services:
     ports:
       - "50053:50053"
     environment:
-      - KAFKA_BROKER=kafka:9092
+      KAFKA_BROKER: kafka:9092
+      HEALTH_PORT: 8080
     volumes:
       - ./ms-notifications/notifications.json:/app/notifications.json
     depends_on:
       - kafka
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:8080/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   api-gateway:
     build: ./api-gateway
@@ -59,10 +94,21 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - MS_PATIENTS=ms-patients:50051
-      - MS_RENDEZVOUS=ms-rendezvous:50052
-      - MS_NOTIFICATIONS=ms-notifications:50053
+      PORT: 3000
+      MS_PATIENTS: ms-patients:50051
+      MS_RENDEZVOUS: ms-rendezvous:50052
+      MS_NOTIFICATIONS: ms-notifications:50053
     depends_on:
       - ms-patients
       - ms-rendezvous
       - ms-notifications
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:3000/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
