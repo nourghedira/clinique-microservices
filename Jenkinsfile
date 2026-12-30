@@ -106,6 +106,7 @@ pipeline {
                     )
                 ]) {
                     sh '''
+                        set +x
                         set -eu
 
                         docker run --rm \
@@ -139,27 +140,35 @@ pipeline {
                     )
                 ]) {
                     sh '''
+                        set +x
                         set -eu
 
                         ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 
+                        DOCKER_CONFIG="$(mktemp -d)"
+                        export DOCKER_CONFIG
+
+                        cleanup() {
+                            docker logout "${ECR_REGISTRY}" >/dev/null 2>&1 || true
+                            rm -rf "${DOCKER_CONFIG}"
+                        }
+
+                        trap cleanup EXIT
+
                         echo "Authenticating with Amazon ECR..."
 
-                        PASSWORD="$(docker run --rm \
+                        docker run --rm \
                             -e AWS_ACCESS_KEY_ID \
                             -e AWS_SECRET_ACCESS_KEY \
                             -e AWS_SESSION_TOKEN \
                             -e AWS_DEFAULT_REGION=${AWS_REGION} \
                             ${AWS_CLI_IMAGE} \
                             ecr get-login-password \
-                            --region ${AWS_REGION})"
-
-                        printf '%s' "${PASSWORD}" | docker login \
+                            --region ${AWS_REGION} \
+                        | docker login \
                             --username AWS \
                             --password-stdin \
                             "${ECR_REGISTRY}"
-
-                        unset PASSWORD
 
                         for service in \
                             api-gateway \
