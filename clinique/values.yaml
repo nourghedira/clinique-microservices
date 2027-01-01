@@ -1,0 +1,80 @@
+namespace: clinique
+
+global:
+  imagePullPolicy: IfNotPresent
+  imageTag: "10"
+
+images:
+  patients: "058984880999.dkr.ecr.us-east-1.amazonaws.com/clinique-microservices-ms-patients"
+  rendezvous: "058984880999.dkr.ecr.us-east-1.amazonaws.com/clinique-microservices-ms-rendezvous"
+  notifications: "058984880999.dkr.ecr.us-east-1.amazonaws.com/clinique-microservices-ms-notifications"
+  gateway: "058984880999.dkr.ecr.us-east-1.amazonaws.com/clinique-microservices-api-gateway"
+  client: "058984880999.dkr.ecr.us-east-1.amazonaws.com/clinique-microservices-client:1"
+  kafka: "confluentinc/cp-kafka:7.4.0"
+  zookeeper: "confluentinc/cp-zookeeper:7.4.0"
+
+efs:
+  server: fs-0e966420820405429.efs.us-east-1.amazonaws.com
+
+zookeeper:
+  replicaCount: 1
+  port: 2181
+
+kafka:
+  replicaCount: 1
+  port: 9092
+  brokerId: 1
+  offsetsReplicationFactor: 1
+
+patients:
+  replicaCount: 1
+  grpcPort: 50051
+  healthPort: 8080
+  databasePath: /app/patients.db
+  storage:
+    enabled: true
+    size: 1Gi
+    hostPath: /var/lib/clinique/patients.db
+
+rendezvous:
+  replicaCount: 1
+  grpcPort: 50052
+  healthPort: 8080
+  kafkaBroker: kafka:9092
+  databasePath: /app/rendezvous.db
+  storage:
+    enabled: true
+    size: 1Gi
+    hostPath: /var/lib/clinique/rendezvous.db
+
+notifications:
+  replicaCount: 1
+  grpcPort: 50053
+  healthPort: 8080
+  kafkaBroker: kafka:9092
+  snapshotPath: /app/notifications.json
+  storage:
+    enabled: true
+    size: 1Gi
+    hostPath: /var/lib/clinique/notifications.json
+
+gateway:
+  replicaCount: 1
+  port: 3000
+  patientsAddress: ms-patients:50051
+  rendezvousAddress: ms-rendezvous:50052
+  notificationsAddress: ms-notifications:50053
+  serviceType: LoadBalancer
+
+client:
+  replicaCount: 1
+  port: 80
+  serviceType: LoadBalancer
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

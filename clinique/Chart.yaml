@@ -1,0 +1,6 @@
+apiVersion: v2
+name: clinique
+description: Helm chart for Clinique Microservices
+type: application
+version: 0.1.0
+appVersion: "6"
