@@ -1,5 +1,4 @@
-const API = 'http://localhost:3000';
-
+const API = 'http://a3cbe4c86e3c5468196a68f4a5379913-1955873047.us-east-1.elb.amazonaws.com:3000';
 const pages = {
   patients: { title: 'Gestion des patients', sub: 'Ajouter, modifier et supprimer des patients' },
   rendezvous: { title: 'Gestion des rendez-vous', sub: 'Planifier et gérer les rendez-vous' },

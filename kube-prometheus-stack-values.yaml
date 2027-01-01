@@ -1,0 +1,70 @@
+﻿prometheus:
+  prometheusSpec:
+    replicas: 1
+    retention: 3d
+    scrapeInterval: 30s
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+    additionalScrapeConfigs:
+      - job_name: clinique-api-gateway
+        metrics_path: /metrics
+        static_configs:
+          - targets:
+              - api-gateway.clinique.svc.cluster.local:3000
+
+      - job_name: clinique-ms-patients
+        metrics_path: /metrics
+        static_configs:
+          - targets:
+              - ms-patients.clinique.svc.cluster.local:8080
+
+      - job_name: clinique-ms-rendezvous
+        metrics_path: /metrics
+        static_configs:
+          - targets:
+              - ms-rendezvous.clinique.svc.cluster.local:8080
+
+      - job_name: clinique-ms-notifications
+        metrics_path: /metrics
+        static_configs:
+          - targets:
+              - ms-notifications.clinique.svc.cluster.local:8080
+
+grafana:
+  enabled: true
+  adminUser: admin
+  service:
+    type: ClusterIP
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 512Mi
+
+alertmanager:
+  enabled: false
+
+prometheus-node-exporter:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
