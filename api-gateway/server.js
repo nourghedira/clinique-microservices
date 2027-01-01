@@ -14,6 +14,15 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json());
 app.use(cors());
 
+// Health Check : avant le rate limiter
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    status: 'UP',
+    service: 'api-gateway'
+  });
+});
+
+// Rate Limiter
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
@@ -21,14 +30,6 @@ const limiter = rateLimit({
 });
 
 app.use(limiter);
-
-// Health Check
-app.get('/health', (req, res) => {
-  res.status(200).json({
-    status: 'UP',
-    service: 'api-gateway'
-  });
-});
 
 const schema = buildSchema(
   fs.readFileSync(path.join(__dirname, 'schema.gql'), 'utf8')
