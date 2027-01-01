@@ -1,0 +1,16 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: clinique
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nourghedira/clinique-microservices.git
+    targetRevision: main
+    path: clinique
+    helm:
+      releaseName: clinique
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: clinique
