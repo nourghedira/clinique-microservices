@@ -1,3 +1,4 @@
+
 {
   "name": "ms-patients",
   "version": "1.0.0",
@@ -12,6 +13,7 @@
   "dependencies": {
     "@grpc/grpc-js": "^1.14.3",
     "@grpc/proto-loader": "^0.8.1",
-    "better-sqlite3": "^12.10.0"
+    "better-sqlite3": "^12.10.0",
+    "prom-client": "^15.1.3"
   }
 }

@@ -6,20 +6,76 @@ const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const { buildSchema } = require('graphql');
 const { createHandler } = require('graphql-http/lib/use/express');
+const client = require('prom-client');
 const resolvers = require('./resolvers');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Configuration Prometheus
+const register = new client.Registry();
+
+register.setDefaultLabels({
+  service: 'api-gateway'
+});
+
+client.collectDefaultMetrics({
+  register
+});
+
+const httpRequestDuration = new client.Histogram({
+  name: 'http_request_duration_seconds',
+  help: 'Durée de traitement des requêtes HTTP en secondes',
+  labelNames: ['method', 'route', 'status_code'],
+  buckets: [0.005, 0.01, 0.05, 0.1, 0.5, 1, 2, 5]
+});
+
+register.registerMetric(httpRequestDuration);
+
 app.use(express.json());
 app.use(cors());
 
-// Health Check : avant le rate limiter
+// Health Check
 app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'UP',
     service: 'api-gateway'
   });
+});
+
+// Prometheus Metrics
+app.get('/metrics', async (req, res) => {
+  try {
+    res.set('Content-Type', register.contentType);
+    res.end(await register.metrics());
+  } catch (err) {
+    res.status(500).end(err.message);
+  }
+});
+
+// Collecte des métriques HTTP
+app.use((req, res, next) => {
+  const startTime = process.hrtime();
+
+  res.on('finish', () => {
+    const elapsed = process.hrtime(startTime);
+    const duration = elapsed[0] + elapsed[1] / 1e9;
+
+    const route = req.route
+      ? req.baseUrl + req.route.path
+      : req.path;
+
+    httpRequestDuration.observe(
+      {
+        method: req.method,
+        route,
+        status_code: res.statusCode
+      },
+      duration
+    );
+  });
+
+  next();
 });
 
 // Rate Limiter
@@ -162,7 +218,7 @@ app.get('/notifications/:patientId', async (req, res) => {
 // Accueil
 app.get('/', (req, res) => {
   res.json({
-    message: 'API Gateway - Clinique Microservices ',
+    message: 'API Gateway - Clinique Microservices',
     rest: {
       patients: 'GET/POST /patients',
       patient: 'GET/PUT/DELETE /patients/:id',
@@ -178,4 +234,5 @@ app.get('/', (req, res) => {
 app.listen(PORT, () => {
   console.log(`API Gateway démarrée sur http://localhost:${PORT}`);
   console.log(`GraphQL disponible sur http://localhost:${PORT}/graphql`);
+  console.log(`Prometheus Metrics disponible sur http://localhost:${PORT}/metrics`);
 });
